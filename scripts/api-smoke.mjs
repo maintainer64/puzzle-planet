@@ -9,10 +9,13 @@ async function request(path, player, body, extra = {}) {
 assert.equal((await fetch(origin + "/healthz")).status, 200);
 for (const p of Object.keys(players)) assert.equal((await request("/api/rooms", p)).status, 200);
 assert.equal(new Set(Object.values(players)).size, 3);
-const created = await request("/api/rooms", "alice", { name: "Алиса", mode: "standard" });
+assert.equal((await request("/api/rooms", "alice", { name: "Алиса", hintsEnabled: "yes" })).status, 400);
+const created = await request("/api/rooms", "alice", { name: "Алиса", mode: "standard", hintsEnabled: true });
 assert.equal(created.status, 201); const path = `/api/rooms/${created.data.code}`;
 assert.equal((await request(path, "stranger")).status, 403);
 const joined = await request("/api/rooms", "bob", { name: "Борис", code: created.data.code }); assert.equal(joined.status, 200);
+assert.equal(joined.data.hintsEnabled, true);
+assert.equal((await request(path, "bob", { expectedVersion: joined.data.version, action: { type: "hints", enabled: false } })).status, 403);
 assert.equal((await request(path, "bob", { expectedVersion: joined.data.version, action: { type: "start" } })).status, 403);
 assert.equal((await request(path, "alice", { expectedVersion: joined.data.version, action: { type: "start" } }, { Origin: "https://attacker.invalid" })).status, 403);
 const starts = await Promise.all([1, 2].map(() => request(path, "alice", { expectedVersion: joined.data.version, action: { type: "start" } })));
@@ -23,6 +26,10 @@ const mover = room.activeId === room.players[0].id ? "alice" : "bob", other = mo
 const observed = await request(path, mover, { expectedVersion: room.version, action: { type: "research", topic: 0 } }); assert.equal(observed.status, 200);
 const privateView = await request(path, other); assert.equal(privateView.data.me.history.length, 0);
 assert.ok(!JSON.stringify(privateView.data).includes(observed.data.me.history[0].text));
+assert.equal(observed.data.me.observations.at(-1).type, "relation");
+assert.equal(privateView.data.me.observations.length, 4);
+assert.ok(!privateView.data.me.observations.some(fact => fact.type === "relation"));
+assert.ok(!("conferenceFacts" in privateView.data));
 const own = (await request(path, "alice")).data; own.me.notes[0][1] = 2;
 const saved = await request(path, "alice", { expectedVersion: own.version, action: { type: "notes", notes: own.me.notes, memo: "Приватный планшет" } }); assert.equal(saved.status, 200);
 assert.equal((await request(path, "alice")).data.me.memo, "Приватный планшет"); assert.equal((await request(path, "bob")).data.me.memo, "");

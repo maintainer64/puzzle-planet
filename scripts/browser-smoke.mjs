@@ -33,13 +33,27 @@ try {
   await click("Создать экспедицию"); await until("!!document.querySelector('.lobby')", "room creation");
   await click("Начать тренировку"); await until("!!document.querySelector('.game-layout')", "start game");
   await screenshot("board");
+  await click("Мой планшет");
+  await until("!!document.querySelector('.deduction-table')", "table is the default");
+  assert.equal(await evaluate("document.querySelectorAll('.excluded,.clue-key').length"), 0);
+  await evaluate("document.querySelector('.note-cell').click();document.querySelector('#memo').focus()");
+  await send("Input.insertText", { text: "Сверить сектор 1" });
+  await click("Круг");
+  await until("document.querySelectorAll('.deduction-wheel .note-cell').length===72", "12 sectors on wheel");
+  assert.ok(await evaluate("document.querySelector('.deduction-wheel .mark-1')?.title.includes('Астероид')"));
+  await evaluate("document.querySelector('.deduction-wheel .mark-1').click()");
+  await evaluate("document.querySelector('.workspace-tabs').scrollIntoView()");
+  await sleep(250); await screenshot("round-standard");
+  await click("Таблица");
+  await until("document.querySelector('.note-cell')?.textContent==='●' && document.querySelector('#memo')?.value==='Сверить сектор 1'", "unsaved marks and memo shared");
+  await evaluate("document.querySelector('.note-cell').click()");
   await click("Выполнить наблюдение"); await until("!!document.querySelector('.last-answer')", "private survey answer");
   if (await evaluate("document.querySelector('.turn-banner')?.textContent.includes('Время выдвинуть теорию')")) { await click("Пропустить теории"); await sleep(300); }
   await click("Мой планшет"); await until("!!document.querySelector('.deduction-table')", "player tablet");
   await evaluate("document.querySelector('.note-cell').click()"); await click("Сохранить"); await until("document.querySelector('.notebook .button')?.textContent.includes('Сохранено')", "saved notes");
   await screenshot("tablet");
-  await send("Page.reload"); await until("!!document.querySelector('.game-layout')", "reconnect after reload");
-  await click("Мой планшет"); await until("document.querySelector('.note-cell')?.textContent==='×'", "notes persisted after reload");
+  await send("Page.reload"); await until("performance.getEntriesByType('navigation')[0]?.type==='reload' && !!document.querySelector('.game-layout')", "reconnect after reload");
+  await click("Мой планшет"); await until("document.querySelector('.note-cell')?.textContent==='×' && document.querySelector('#memo')?.value==='Сверить сектор 1'", "notes persisted after reload");
   await evaluate("document.querySelector('[aria-label=\"Отключить анимации\"]')?.click()");
   assert.ok(await evaluate("!!document.querySelector('.motion-off')"));
   await evaluate("document.querySelector('[aria-label=\"Помощь по игре\"]').click()"); await until("!!document.querySelector('[role=dialog]')", "help dialog");
@@ -48,8 +62,49 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await sleep(300); await screenshot("mobile");
   assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"), "mobile horizontal overflow");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await click("Все экспедиции"); await until("!!document.querySelector('.entry-card')", "return to welcome");
+  await click("Эксперт"); await evaluate("document.querySelector('.hint-switch').click()");
+  await click("Создать экспедицию");
+  await until("document.querySelector('.lobby .hint-switch')?.ariaChecked==='true'", "room with hints");
+  for (const state of ["false", "true"]) {
+    await evaluate("document.querySelector('.lobby .hint-switch').click()");
+    await until(`document.querySelector('.lobby .hint-switch:not(:disabled)')?.ariaChecked==='${state}'`, "host changes setting");
+  }
+  await screenshot("lobby");
+  await click("Начать тренировку"); await until("!!document.querySelector('.game-layout')", "expert game");
+  await click("Мой планшет");
+  await until("document.querySelectorAll('.deduction-table .excluded').length>=11", "rules and initial clues");
+  await click("Прицел"); await click("Выполнить наблюдение");
+  await until("document.querySelectorAll('tbody tr:first-child .excluded').length>=4", "target affects current tablet");
+  await evaluate(`[...document.querySelectorAll('tbody tr')].find(row=>row.querySelector('td:first-of-type .note-cell:not(.excluded)') && row.querySelectorAll('.note-cell:not(.excluded)').length>1).querySelector('th button').click()`);
+  await click("Добавить теорию");
+  await until("!!document.querySelector('.proposed') && !!document.querySelector('.conditional')", "draft deductions");
+  await click("Круг");
+  await until("document.querySelectorAll('.deduction-wheel .note-cell').length===108 && !!document.querySelector('.deduction-wheel .proposed')", "expert wheel");
+  await evaluate("document.querySelector('.workspace-tabs').scrollIntoView()");
+  await screenshot("round-expert-draft");
+  await evaluate("document.querySelector('.draft button').click()");
+  await until("!document.querySelector('.proposed,.conditional') && !!document.querySelector('.excluded')", "undo draft");
+  await click("Добавить теорию"); await click("Отправить теории");
+  await until("!!document.querySelector('.theory-list') && !!document.querySelector('.conditional')", "published theory");
+  await screenshot("round-expert");
+  await send("Page.reload");
+  await until("document.querySelector('.board-area') && !!document.querySelector('.theory-list')", "expert reconnect");
+  await click("Мой планшет");
+  await until("!!document.querySelector('.deduction-wheel .conditional')", "view and exclusions restored");
+  await click("Таблица"); await until("!!document.querySelector('.deduction-table .conditional')", "same conditional marks");
+  await evaluate("document.querySelector('.workspace-tabs').scrollIntoView()");
+  await screenshot("table-expert");
+  await click("Круг");
+  for (const width of [390, 320, 768, 1024]) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
+    await evaluate("document.querySelector('.workspace-tabs').scrollIntoView()");
+    await sleep(120); await screenshot("round-" + width);
+    assert.ok(await evaluate(`document.documentElement.scrollWidth<=${width}+1`), "wheel overflow at " + width);
+  }
   assert.deepEqual(errors, [], "browser runtime exceptions");
-  console.log("Browser smoke passed: welcome, lobby, action, player tablet, saved notes, reconnect, animation toggle, accessible rules, 390px mobile. Screenshots: outputs/.");
+  console.log("Browser smoke passed: welcome, lobby, action, both tablet layouts, shared notes, hints, theory drafts, reconnect, animation toggle, rules, mobile. Screenshots: outputs/.");
 } finally {
   socket?.close(); browser.kill();
   await new Promise(resolve => { if (browser.exitCode !== null) resolve(); else { browser.once("exit", resolve); setTimeout(resolve, 2000); } });

@@ -1,0 +1,119 @@
+.notebook {
+  container-type:inline-size;
+  --hint:#88dbe9;
+  --assumption:#f7bd7c;
+  --cross:#eb98a3;
+}
+.notebook .board-heading { flex-wrap:wrap; }
+.shape-switch { display:flex; padding:3px; margin-left:auto; gap:2px; border-radius:9px; background:#0c1320; border:1px solid #2b3649; }
+.shape-switch button { display:flex; align-items:center; gap:7px; padding:9px 13px; border-radius:6px; color:#96a5bc; font-size:12px; }
+.shape-switch [aria-pressed=true] { background:#25342e; color:#d8fb98; }
+.shape-switch button:hover { color:white; }
+.sheet-help,.clue-key { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:0 28px 15px; font-size:11px; color:#9baac0; line-height:18px; }
+.sheet-help span,.clue-key span { display:inline-flex; align-items:center; gap:5px; }
+.sheet-help b,.clue-key b { font:600 17px/1 monospace; }
+.sheet-help .lime { font-size:12px; }
+.hand-cross { color:var(--cross); }
+.clue-key { padding:9px 12px; background:#81c6dc0a; border:1px solid #81c6dc26; border-radius:8px; color:var(--hint); gap:6px 10px; }
+.theory-key { color:var(--assumption); }
+.clue-key .theory-key { margin-left:8px; }
+
+/* Table and wheel share the same manual marks and independently computed overlays. */
+.deduction-scroll { margin:0 26px; }
+.deduction-table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; }
+.deduction-table th,.deduction-table td { border-bottom:1px solid #243044; border-right:1px solid #243044; padding:0; }
+.deduction-table tr td:last-child,.deduction-table tr th:last-child { border-right:0; }
+.deduction-table thead th { color:#9aaac1; font:9px monospace; padding:10px 2px; vertical-align:middle; }
+.deduction-table thead th:first-child { width:10%; }
+.deduction-table thead small { display:block; font:10px/1.3 Inter,Arial,sans-serif; }
+.deduction-table .object-symbol { width:22px; margin:0 auto 6px; }
+.deduction-table tbody th button { display:flex; align-items:center; justify-content:center; gap:4px; color:#94a4bc; width:100%; height:38px; font:12px monospace; }
+.deduction-table tbody th button:hover,.deduction-table tbody th [aria-pressed=true] { color:#d8fb98; background:#d8fb9810; }
+.deduction-table .visible-row { background:#1c273c60; }
+.note-cell { display:flex; align-items:center; justify-content:center; width:100%; position:relative; height:38px; font:18px/1 monospace; color:#576984; }
+.note-cell:hover { background:#ffffff0c; }
+.note-cell:focus-visible { outline-offset:-2px; }
+.mark-1 .manual-mark { color:var(--cross); }
+.mark-2 .manual-mark { color:#d8fb98; font-size:.83em; }
+.note-cell.conditional { background:#f7bd7c09; color:var(--assumption); }
+.note-cell.excluded { background:#88dbe909; color:var(--hint); }
+.note-cell.confirmed { background:#d8fb980d; color:#d8fb98; }
+.note-cell .auto-mark { font-weight:600; }
+.note-cell svg.auto-mark { width:1em; height:1em; }
+.note-cell .auto-mark + .manual-mark { position:absolute; top:2px; right:3px; font-size:13px; line-height:1; }
+.note-cell.proposed::after { position:absolute; content:""; width:26px; height:26px; border-radius:50%; border:1px dashed var(--assumption); }
+
+.wheel-layout { display:grid; grid-template-columns:minmax(0,1fr) 216px; gap:20px; margin:4px 28px; align-items:center; }
+.deduction-wheel { width:100%; max-width:658px; margin:auto; aspect-ratio:1; position:relative; container-type:inline-size; }
+.wheel-sky { width:100%; display:block; }
+.slice { cursor:pointer; stroke:#374459; stroke-width:1; }
+.slice-base { fill:#121a29; }
+.slice-rim { fill:#1c2637; }
+.in-view .slice-base { fill:#1b293b; }
+.in-view .slice-rim { fill:#30435c; }
+.slice text { font:600 17px monospace; stroke:none; fill:#9fb0c6; }
+.in-view text { fill:#ecf4ff; }
+.slice:hover .slice-base { fill:#223449; }
+.slice[aria-pressed=true] .slice-base { fill:#253635; stroke:#9ab979; }
+.slice[aria-pressed=true] .slice-rim { fill:#d8fb98; }
+.slice[aria-pressed=true] text { fill:#1b2a23; }
+.slice:focus-visible { outline:none; stroke:#d8fb98; stroke-width:3px; }
+.hub-label { font:11px monospace; letter-spacing:1.4px; fill:#94a5be; }
+.hub-number { font:600 34px monospace; fill:#d8fb98; }
+.deduction-wheel .note-cell {
+  position:absolute; transform:translate(-50%,-50%); width:5.2%; height:5.2%;
+  border-radius:50%; background:transparent; font-size:4cqw;
+}
+.deduction-wheel .note-cell:hover { background:#364760; }
+.deduction-wheel .object-symbol { width:77%; }
+.deduction-wheel .note-cell:is(.excluded,.conditional,.mark-1:not(.confirmed)) .object-symbol { opacity:.21; }
+.deduction-wheel .confirmed { background:#d8fb9814; }
+.deduction-wheel .confirmed svg.auto-mark {
+  bottom:-3%; right:-4%; width:44%; height:44%; border-radius:50%;
+  color:#142016; background:#d8fb98; stroke-width:3px;
+}
+.deduction-wheel .auto-mark,.deduction-wheel .manual-mark { position:absolute; line-height:1; }
+.deduction-wheel .auto-mark + .manual-mark { font-size:2.4cqw; top:-5%; right:-7%; }
+.deduction-wheel .mark-2 .manual-mark { right:-2%; top:-1%; font-size:2.5cqw; text-shadow:0 0 3px #101724; }
+.deduction-wheel .note-cell.proposed::after { height:100%; width:100%; }
+.sector-detail { padding:16px; border:1px solid #2c394e; border-radius:10px; background:#0e1623; }
+.sector-detail .section-title { margin-bottom:9px; }
+.sector-detail h3 { color:#d8fb98; font-size:14px; }
+.sector-detail .section-title>span { font-size:10px; }
+.sector-detail .note-cell { text-align:left; height:45px; gap:8px; border-radius:4px; padding-left:5px; border-bottom:1px solid #273348; }
+.sector-detail .object-symbol { width:19px; flex-shrink:0; }
+.detail-name { color:#c2cee0; font:11px/1.4 Inter,Arial,sans-serif; }
+.detail-mark { display:grid; position:relative; place-items:center; margin-left:auto; width:34px; height:100%; flex-shrink:0; }
+.sector-detail .note-cell.proposed::after { right:4px; }
+.sector-detail p { font-size:11px; line-height:1.6; color:#8799b3; margin-top:14px; }
+
+@container (max-width: 775px) {
+  .wheel-layout { grid-template-columns:1fr; margin:0 10px; gap:12px; }
+  .sector-detail { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; padding:10px; }
+  .sector-detail .section-title,.sector-detail p { grid-column:1/-1; margin:2px 0; }
+  .sector-detail .note-cell { gap:4px; }
+  .deduction-table thead th:first-child { width:52px; }
+  .deduction-table thead small { font-size:9px; }
+}
+@container (max-width: 635px) {
+  .shape-switch { order:1; margin:0; }
+  .notebook .board-heading { display:grid; grid-template-columns:1fr auto; align-items:center; }
+  .shape-switch { justify-self:start; grid-column:1/-1; }
+  .sheet-help,.clue-key { gap:6px; margin:0 16px 12px; font-size:10px; }
+  .sheet-help>span:first-child { display:none; }
+  .clue-key .theory-key { margin-left:0; }
+  .sector-detail { grid-template-columns:1fr 1fr; }
+  .deduction-table thead small { display:none; }
+  .deduction-table .object-symbol { margin-bottom:0; }
+  .deduction-scroll { margin:0 10px; }
+}
+@container (max-width: 405px) {
+  .deduction-wheel .object-symbol { width:87%; }
+  .deduction-wheel .note-cell { font-size:4.8cqw; }
+  .sector-detail { padding:7px; }
+  .detail-name { font-size:10px; }
+  .sector-detail .object-symbol { width:16px; }
+  .sector-detail .note-cell { padding-left:2px; }
+  .wheel-layout { margin:0 5px; }
+  .deduction-table thead th:first-child { font-size:8px; width:42px; }
+}

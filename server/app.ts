@@ -10,6 +10,7 @@ import { RoomStore } from "./store";
 
 const object = z.enum(OBJECTS), sector = z.number().int().min(1).max(18);
 const actionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("hints"), enabled: z.boolean() }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("survey"), object, start: sector, length: z.number().int().min(1).max(9) }),
   z.object({ type: z.literal("target"), sector }),
@@ -82,10 +83,11 @@ export function createApp(store: RoomStore, options: { staticDir?: string; secur
         if (store.countRecent(userId) >= 5) throw new GameError("Слишком много новых комнат. Подождите минуту.", 429);
         const mode = body.mode ?? "standard";
         if (mode !== "standard" && mode !== "expert") throw new GameError("Неизвестный режим.");
+        if (body.hintsEnabled !== undefined && typeof body.hintsEnabled !== "boolean") throw new GameError("Некорректный режим подсказок.");
         const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         for (let i = 0; i < 5; i++) {
           const code = [...randomBytes(6)].map(b => alphabet[b % alphabet.length]).join("");
-          const room = createRoom(code, userId, name, mode);
+          const room = createRoom(code, userId, name, mode, body.hintsEnabled);
           if (store.insert(room)) return json(res, projectRoom(room, userId), 201);
         }
         throw new GameError("Попробуйте создать комнату ещё раз.", 503);

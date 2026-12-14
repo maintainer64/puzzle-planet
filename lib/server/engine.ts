@@ -1,18 +1,17 @@
-import { COLORS, META, OBJECTS, counts, visibleSectors, type Action, type Entry, type Me, type Mode, type ObjectType, type PublicPlayer, type Theory, type TheoryDraft, type View } from "../model";
+import { COLORS, META, OBJECTS, counts, primeSectors as prime, visibleSectors, type Action, type Entry, type Me, type Mode, type ObjectType, type PublicPlayer, type Relation, type Theory, type TheoryDraft, type View } from "../model";
 
 export class GameError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
-type Player = Me & { userId: string };
-type Topic = { id: number; title: string; text: string };
+type Player = Omit<Me, "submission"> & { userId: string };
+type Topic = { id: number; title: string; text: string; fact: Relation };
 export type Room = {
-  code: string; version: number; hostId: string; createdAt: number; updatedAt: number; mode: Mode; size: number;
+  code: string; version: number; hostId: string; createdAt: number; updatedAt: number; mode: Mode; hintsEnabled: boolean; size: number;
   status: View["status"]; board: ObjectType[]; earth: number; phase: number; sequence: number;
   players: Player[]; log: Entry[]; theories: Theory[]; confirmed: Record<number, ObjectType>;
-  topics: Topic[]; conferenceClues: string[]; conferences: string[];
+  topics: Topic[]; conferenceClues: string[]; conferenceFacts: Relation[]; conferences: string[];
   submissions: Record<string, TheoryDraft[]>; finderId: string | null; finalQueue: string[]; winners: string[];
 };
-const prime = new Set([2, 3, 5, 7, 11, 13, 17]);
 const theoryObjects: ObjectType[] = ["asteroid", "comet", "cloud", "dwarf"];
 const mod = (n: number, size: number) => (n % size + size) % size;
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000;
@@ -49,9 +48,12 @@ export function generateBoard(mode: Mode, rng = random): ObjectType[] {
   }
   throw new GameError("Не удалось построить карту. Попробуйте ещё раз.", 503);
 }
-function relation(board: ObjectType[], a: ObjectType, b: ObjectType, distance: number): string {
+function relation(board: ObjectType[], a: ObjectType, b: ObjectType, distance: number): Relation {
   const size = board.length;
   const adjacent = board.some((t, i) => t === a && [board[mod(i - distance, size)], board[mod(i + distance, size)]].includes(b));
+  return { type: "relation", a, b, distance, exists: adjacent };
+}
+function describeRelation({ a, b, distance, exists: adjacent }: Relation) {
   const subject = a === "x" ? "Планета X" : `Хотя бы один объект «${META[a].name}»`;
   const negativeSubject = a === "x" ? "Планета X" : `Ни один объект «${META[a].name}»`;
   const relationName = distance === 1 ? "соседствует с" : "находится напротив объекта";
@@ -62,24 +64,27 @@ function makeTopics(board: ObjectType[]): Topic[] {
     ["asteroid", "comet", 1], ["cloud", "dwarf", 1], ["comet", "dwarf", board.length / 2],
     ["asteroid", "cloud", 1], ["dwarf", "asteroid", board.length / 2], ["cloud", "comet", 1],
   ];
-  return pairs.map(([a, b, distance], id) => ({ id, title: `${META[a].name} / ${META[b].name}`, text: relation(board, a, b, distance) }));
+  return pairs.map(([a, b, distance], id) => {
+    const fact = relation(board, a, b, distance);
+    return { id, title: `${META[a].name} / ${META[b].name}`, text: describeRelation(fact), fact };
+  });
 }
 function addPlayer(room: Room, userId: string, name: string): Player {
   if (!name || name.length > 24) throw new GameError("Имя должно содержать от 1 до 24 символов.");
   const player: Player = {
     id: crypto.randomUUID(), userId, name, color: COLORS[room.players.length], time: 0, order: room.sequence++, targets: 2,
-    notes: Array.from({ length: room.size }, () => Array(6).fill(0)), memo: "", hints: [], history: [], research: [], lastAction: "", finalDone: false,
+    notes: Array.from({ length: room.size }, () => Array(6).fill(0)), memo: "", hints: [], observations: [], history: [], research: [], lastAction: "", finalDone: false,
     score: 0, xScore: 0, leaderScore: 0, lastSeen: Date.now(),
   };
   room.players.push(player);
   return player;
 }
-export function createRoom(code: string, userId: string, name: string, mode: Mode): Room {
+export function createRoom(code: string, userId: string, name: string, mode: Mode, hintsEnabled = false): Room {
   if (mode !== "standard" && mode !== "expert") throw new GameError("Неизвестный режим.");
   const now = Date.now();
-  const room: Room = { code, version: 1, hostId: "", createdAt: now, updatedAt: now, mode, size: mode === "expert" ? 18 : 12,
+  const room: Room = { code, version: 1, hostId: "", createdAt: now, updatedAt: now, mode, hintsEnabled, size: mode === "expert" ? 18 : 12,
     status: "lobby", board: [], earth: 0, phase: 0, sequence: 0, players: [], log: [], theories: [], confirmed: {}, topics: [],
-    conferenceClues: [], conferences: [], submissions: {}, finderId: null, finalQueue: [], winners: [] };
+    conferenceClues: [], conferenceFacts: [], conferences: [], submissions: {}, finderId: null, finalQueue: [], winners: [] };
   room.hostId = addPlayer(room, userId, name).id;
   return room;
 }
@@ -153,6 +158,7 @@ function advanceEarth(room: Room) {
     const conference = conferencePositions.indexOf(position);
     if (conference >= 0 && !room.conferences.includes(room.conferenceClues[conference])) {
       room.conferences.push(room.conferenceClues[conference]);
+      if (room.hintsEnabled) for (const p of room.players) p.observations.push(room.conferenceFacts[conference]);
       event(room, `Конференция ${conference + 1}: ${room.conferenceClues[conference]}`);
     }
     if (position % 3 === 2) {
@@ -193,15 +199,22 @@ export function applyAction(room: Room, userId: string, action: Action) {
     if (!Array.isArray(action.notes) || action.notes.length !== room.size || action.notes.some(row => !Array.isArray(row) || row.length !== 6 || row.some(n => ![0, 1, 2].includes(n))) || typeof action.memo !== "string" || action.memo.length > 3000) throw new GameError("Некорректные заметки.");
     player.notes = action.notes; player.memo = action.memo; return;
   }
+  if (action.type === "hints") {
+    if (player.id !== room.hostId || room.status !== "lobby") throw new GameError("Подсказки настраивает создатель до начала партии.", 403);
+    room.hintsEnabled = action.enabled;
+    return;
+  }
   if (action.type === "start") {
     if (player.id !== room.hostId || room.status !== "lobby") throw new GameError("Только создатель может начать новую партию.", 403);
     room.board = generateBoard(room.mode); room.topics = makeTopics(room.board);
-    room.conferenceClues = [relation(room.board, "x", "comet", room.size / 2), relation(room.board, "x", "cloud", 1)];
+    room.conferenceFacts = [relation(room.board, "x", "comet", room.size / 2), relation(room.board, "x", "cloud", 1)];
+    room.conferenceClues = room.conferenceFacts.map(describeRelation);
     const initialOrder = shuffle(room.players);
     for (const p of initialOrder) {
       p.order = room.sequence++;
-      const clues = shuffle(room.board.flatMap((t, i) => theoryObjects.filter(o => o !== t).map(o => `Сектор ${i + 1}: здесь нет объекта «${META[o].name}».`))).slice(0, 4);
-      p.hints = clues;
+      const clues = shuffle(room.board.flatMap((t, i) => theoryObjects.filter(o => o !== t).map(object => ({ sector: i + 1, object })))).slice(0, 4);
+      p.hints = clues.map(({ sector, object }) => `Сектор ${sector}: здесь нет объекта «${META[object].name}».`);
+      p.observations = room.hintsEnabled ? clues.map(({ sector, object }) => ({ type: "count", sectors: [sector], object, amount: 0 })) : [];
     }
     room.status = "playing"; event(room, "Новая карта неба построена. Результаты наблюдений видны только исследователю."); return;
   }
@@ -226,6 +239,7 @@ export function applyAction(room: Room, userId: string, action: Action) {
       event(room, `${player.name} завершил финальное выдвижение теорий.`, "theory");
     } else if (action.type === "locate") {
       const success = correctLocation(room, action.sector, action.left, action.right);
+      if (room.hintsEnabled) player.observations.push({ ...action, success });
       if (success) player.xScore = Math.min(10, 2 * (room.players.find(p => p.id === room.finderId)!.time - player.time));
       event(room, `${player.name}: финальный поиск ${success ? "успешен" : "неуспешен"}.`, "end");
       event(room, `Поиск в секторе ${action.sector}: ${success ? "Планета X найдена" : "гипотеза неверна"}.`, "action", player);
@@ -243,6 +257,7 @@ export function applyAction(room: Room, userId: string, action: Action) {
       for (const sector of sectors) requireVisible(room, sector);
       if (action.object === "comet" && (!prime.has(start) || !prime.has(sectors.at(-1)!))) throw new GameError("Обзор комет должен начинаться и заканчиваться в простых секторах.");
       const amount = sectors.filter(s => room.board[s - 1] === action.object || (action.object === "empty" && room.board[s - 1] === "x")).length;
+      if (room.hintsEnabled) player.observations.push({ type: "count", sectors, object: action.object, amount });
       const description = `Обзор: ${META[action.object].name}, секторы ${sectors.join(", ")}`;
       event(room, `${player.name} • ${description}.`, "action");
       event(room, `${description} → ${amount}.`, "action", player);
@@ -252,8 +267,10 @@ export function applyAction(room: Room, userId: string, action: Action) {
       requireVisible(room, action.sector);
       if (!player.targets) throw new GameError("Оба прицельных наблюдения уже использованы.");
       player.targets--; const found = room.board[action.sector - 1];
+      const observed = found === "x" ? "empty" : found;
+      if (room.hintsEnabled) player.observations.push({ type: "count", sectors: [action.sector], object: observed, amount: 1 });
       event(room, `${player.name} • Прицельное наблюдение сектора ${action.sector}.`, "action");
-      event(room, `Сектор ${action.sector}: ${META[found === "x" ? "empty" : found].name}${found === "empty" || found === "x" ? " (может скрывать Планету X)" : ""}.`, "action", player);
+      event(room, `Сектор ${action.sector}: ${META[observed].name}${found === "empty" || found === "x" ? " (может скрывать Планету X)" : ""}.`, "action", player);
       cost = 4; break;
     }
     case "research": {
@@ -261,12 +278,14 @@ export function applyAction(room: Room, userId: string, action: Action) {
       const topic = room.topics.find(t => t.id === action.topic);
       if (!topic || player.research.includes(action.topic)) throw new GameError("Эта тема недоступна или уже изучена.");
       player.research.push(topic.id); player.hints.push(topic.text);
+      if (room.hintsEnabled) player.observations.push(topic.fact);
       event(room, `${player.name} • Исследование ${String.fromCharCode(65 + topic.id)}.`, "action");
       event(room, `Исследование ${String.fromCharCode(65 + topic.id)}: ${topic.text}`, "action", player);
       cost = 1; break;
     }
     case "locate": {
       const success = correctLocation(room, action.sector, action.left, action.right);
+      if (room.hintsEnabled) player.observations.push({ ...action, success });
       event(room, `${player.name} • Поиск Планеты X ${success ? "успешен!" : "неуспешен"}.`, "end");
       event(room, `Поиск в секторе ${action.sector}, соседи ${META[action.left].name} / ${META[action.right].name}: ${success ? "Планета X найдена!" : "гипотеза неверна"}.`, "action", player);
       if (success) {
@@ -288,9 +307,9 @@ export function projectRoom(room: Room, userId: string): View {
   const p = room.players.find(p => p.userId === userId);
   if (!p) throw new GameError("Вы не участник этой комнаты.", 403);
   return {
-    code: room.code, version: room.version, hostId: room.hostId, expiresAt: room.createdAt + 86_400_000, status: room.status, mode: room.mode, size: room.size, earth: room.earth, phase: room.phase,
+    code: room.code, version: room.version, hostId: room.hostId, expiresAt: room.createdAt + 86_400_000, status: room.status, mode: room.mode, hintsEnabled: room.hintsEnabled ?? false, size: room.size, earth: room.earth, phase: room.phase,
     activeId: room.status === "playing" ? ordered(room)[0].id : room.status === "final" ? room.finalQueue[0] : null,
-    players: room.players.map(publicPlayer), me: { ...publicPlayer(p), notes: p.notes, memo: p.memo, hints: p.hints, history: p.history, research: p.research, lastAction: p.lastAction, finalDone: p.finalDone },
+    players: room.players.map(publicPlayer), me: { ...publicPlayer(p), observations: p.observations ?? [], submission: room.submissions[p.id] ?? [], notes: p.notes, memo: p.memo, hints: p.hints, history: p.history, research: p.research, lastAction: p.lastAction, finalDone: p.finalDone },
     log: room.log, theories: room.theories.map(t => ({ ...t, object: t.playerId === p.id || t.result !== "pending" ? t.object : null })),
     confirmed: room.confirmed, conferences: room.conferences, topics: room.topics.map(({ id, title }) => ({ id, title })),
     submitted: Object.keys(room.submissions), finalCapacity: capacity(room, p), board: room.status === "finished" ? room.board : null, winners: room.winners,

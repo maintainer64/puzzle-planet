@@ -1,14 +1,7 @@
 "use client";
 import { META, visibleSectors, type View } from "../../lib/model";
+import { point, wedge } from "./polar";
 
-function point(radius: number, angle: number) {
-  const a = (angle - 90) * Math.PI / 180;
-  return { x: 300 + radius * Math.cos(a), y: 300 + radius * Math.sin(a) };
-}
-function wedge(from: number, to: number, inner: number, outer: number) {
-  const a = point(outer, from), b = point(outer, to), c = point(inner, to), d = point(inner, from);
-  return `M ${a.x} ${a.y} A ${outer} ${outer} 0 0 1 ${b.x} ${b.y} L ${c.x} ${c.y} A ${inner} ${inner} 0 0 0 ${d.x} ${d.y} Z`;
-}
 export function SkyBoard({ room, selected, onSelect, decorative = false }: { room?: View; selected?: number; onSelect?: (n: number) => void; decorative?: boolean }) {
   const size = room?.size ?? 12, step = 360 / size;
   const visible = visibleSectors(room?.earth ?? 0, size);

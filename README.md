@@ -21,7 +21,7 @@ docker compose pull
 docker compose up -d --no-build --wait
 ```
 
-Образ: `ghcr.io/maintainer64/puzzle-planet:latest`, платформы `linux/amd64` и `linux/arm64`. Можно закрепить версию: `IMAGE_TAG=1.0.0 docker compose up -d --no-build --wait` (сначала `IMAGE_TAG=1.0.0 docker compose pull`).
+Образ: `ghcr.io/maintainer64/puzzle-planet:latest`, платформы `linux/amd64` и `linux/arm64`. Можно закрепить версию: `IMAGE_TAG=1.1.0 docker compose up -d --no-build --wait` (сначала `IMAGE_TAG=1.1.0 docker compose pull`).
 
 По умолчанию порт доступен только локально. Для доступа с других компьютеров:
 
@@ -88,13 +88,13 @@ Browser smoke использует локальный Chrome, путь можн�
 ## CI и публикация
 
 - Push в `main` и pull request: unit-тесты, TypeScript, сборка, Docker build и API smoke через настоящий Docker Compose.
-- Push `v1.0.0`: после успешных проверок публикуются образы `1.0.0` и `latest` в GHCR.
-- Push `v1.1.0-rc.1`: публикуется только `1.1.0-rc.1`, **без изменения `latest`**.
+- Стабильный тег `v1.1.0` после успешных проверок публикует образы `1.1.0` и `latest` в GHCR.
+- Предварительный тег `v1.2.0-rc.1` публикует только `1.2.0-rc.1` и оставляет `latest` без изменений.
 - Ветка `main` и pull request **никогда не публикуют `latest`**. Версии actions закреплены по SHA; Dependabot следит за зависимостями, actions и базовым образом.
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 Один экземпляр сервера обслуживает SQLite; распределённая работа нескольких реплик с общей базой не поддерживается. Фоновая очистка комнат не является гарантией немедленного физического стирания резервных копий/дисковых снимков.
